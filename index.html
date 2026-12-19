@@ -18,7 +18,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#2b1d45,#1a1129);--panel:light-dark(#3b2a5c,#281b3d);--ink:#fdf3dc;--sub:#cdbfe6;--acc:#ff6b6b;--teal:#2fc4a8}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DotGothic16",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DotGothic16",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:0;border:3px solid #120a1f;background:var(--panel);padding:6px 14px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.35),inset 3px 3px 0 rgba(255,255,255,.12)}
 button:active{box-shadow:inset 3px 3px 0 rgba(0,0,0,.35)}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -43,7 +43,7 @@ h1{font-size:34px;line-height:1.05;margin:4px 0 0;text-align:center;letter-spaci
 .rule{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font-size:15px}
 .rule em{font-style:normal;color:var(--acc);font-size:20px}
 .stage{position:relative;background:#120a1f;padding:10px;border:3px solid #120a1f;box-shadow:0 0 0 3px var(--panel)}
-canvas{display:block;width:100%;height:auto;touch-action:none;image-rendering:pixelated}
+canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:block;width:100%;height:auto;touch-action:none;image-rendering:pixelated}
 .win{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(18,10,31,.72);text-align:center;padding:12px}
 .win.on{display:flex}
 .win p{margin:0;font-size:40px;line-height:1;color:#ffe66d;text-shadow:3px 3px 0 #120a1f}
@@ -340,6 +340,11 @@ cv.addEventListener('pointermove',e=>{if(!drag)return;const c=cellAt(e);if(c===l
   else tryCell(c);
   last=c});
 const end=()=>{drag=false;last=-1};
+// no long-press menu, text selection or magnifier while tracing the snake
+cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('selectstart',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.stage,button'))e.preventDefault()});
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 addEventListener('keydown',e=>{
   const h=path[path.length-1],m={ArrowLeft:-1,ArrowRight:1,ArrowUp:-W,ArrowDown:W}[e.key];
