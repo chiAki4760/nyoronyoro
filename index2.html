@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ニョロニョロひとふで</title>
+<meta name="theme-color" content="#2b1d45">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ニョロひとふで">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="claude:search" content="ドット絵のヘビを指でなぞって動かすレトロなパズルゲーム。マス目をぜんぶ一筆書きでうめ、レベル5からは最後に巣穴へ入って終わる条件がつく。各レベル10問、全20レベルでだんだん難しくなり、クリア後はおまけの問題が続く。スネークゲームと一筆書きパズルを合わせたような遊び。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2b1d45,#1a1129);--panel:light-dark(#3b2a5c,#281b3d);--ink:#fdf3dc;--sub:#cdbfe6;--acc:#ff6b6b;--teal:#2fc4a8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DotGothic16",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:0;border:3px solid #120a1f;background:var(--panel);padding:6px 14px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.35),inset 3px 3px 0 rgba(255,255,255,.12)}
+button:active{box-shadow:inset 3px 3px 0 rgba(0,0,0,.35)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:560px;margin:0 auto;padding:16px 16px 32px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+h1{font-size:34px;line-height:1.05;margin:4px 0 0;text-align:center;letter-spacing:.02em;text-shadow:3px 3px 0 #120a1f}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lv{display:flex;align-items:center;gap:6px}
+.lv b{font-size:20px;font-weight:400;min-width:5.5em;text-align:center}
+.lv button{width:44px;padding:0}
+.left{font-size:15px;color:var(--sub);text-align:end}
+.left em{font-style:normal;color:#ffe66d;font-size:20px}
+.dots{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+.dots i{width:14px;height:14px;background:#120a1f;border:2px solid var(--panel)}
+.dots i.ok{background:#ffe66d}
+.dots i.now{border-color:#ffe66d}
+.rule{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font-size:15px}
+.rule em{font-style:normal;color:var(--acc);font-size:20px}
+.stage{position:relative;background:#120a1f;padding:10px;border:3px solid #120a1f;box-shadow:0 0 0 3px var(--panel)}
+canvas{display:block;width:100%;height:auto;touch-action:none;image-rendering:pixelated}
+.win{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(18,10,31,.72);text-align:center;padding:12px}
+.win.on{display:flex}
+.win p{margin:0;font-size:40px;line-height:1;color:#ffe66d;text-shadow:3px 3px 0 #120a1f}
+.win small{font-size:15px;color:var(--ink)}
+.win button{background:var(--acc);color:#fff}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rec{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;font-size:15px}
+#yes{background:var(--acc);color:#fff}
+.how{color:var(--sub);font-size:14px;margin:0;text-align:center}
+</style>
+<main>
+  <h1>ニョロニョロひとふで</h1>
+  <div class="bar">
+    <div class="lv"><button id="prev" aria-label="前のレベル">◀</button><b id="lvl">レベル 1</b><button id="next" aria-label="次のレベル">▶</button></div>
+    <div class="left">のこり <em id="left">10</em> もん</div>
+  </div>
+  <div class="dots" id="dots" aria-label="このレベルの問題"></div>
+  <p class="rule"><span id="goal">マスをぜんぶうめよう</span><span id="cnt"></span></p>
+  <div class="stage">
+    <canvas id="cv" width="480" height="480" aria-label="パズルの盤面"></canvas>
+    <div class="win" id="win"><p id="wtit">クリア！</p><small id="wmsg"></small><button id="go">つぎの問題へ</button></div>
+  </div>
+  <div class="ctl">
+    <button id="undo">ひとつもどす</button>
+    <button id="reset">やりなおし</button>
+    <button id="snd">おと：オン</button>
+  </div>
+  <div class="rec"><button id="wipe">記録をリセット</button><span id="ask" hidden>はじめからにしますか？ <button id="yes">はい</button> <button id="no">やめる</button></span></div>
+  <p class="how" id="how"></p>
+</main>
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=i=>document.getElementById(i);
+const KEY='nyoro-hitofude-v2',PER=10,GOALFROM=5,LAST=20;
+let save={max:1,cur:1,st:{},mute:false};
+try{Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+let cloud=null,cloudT=0;
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}
+  if(cloud){clearTimeout(cloudT);cloudT=setTimeout(()=>cloud.set({max:save.max,cur:save.cur,st:JSON.stringify(save.st),at:Date.now()}).catch(()=>{}),600)}};
+
+let route=[],level=1,stage=0,mode='fill',W=4,H=4,rock=[],food=new Set(),home=-1,path=[],total=0,won=false,anim=0,conf=[];
+
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const SIZES=[[4,4],[5,5],[6,5],[6,6],[6,6],[7,6],[7,7],[8,7],[8,8]];
+function nb(i){const x=i%W,y=(i/W)|0,o=[];if(x>0)o.push(i-1);if(x<W-1)o.push(i+1);if(y>0)o.push(i-W);if(y<H-1)o.push(i+W);return o}
+const adj=(a,b)=>nb(a).includes(b);
+
+function walk(r,n){ // random self-avoiding walk, mostly Warnsdorff
+  const seen=new Array(n).fill(false);let cur=(r()*n)|0;const p=[cur];seen[cur]=true;
+  for(;;){const c=nb(cur).filter(j=>!seen[j]);if(!c.length)break;let pick;
+    if(r()<.35)pick=c[(r()*c.length)|0];
+    else{let m=9;for(const j of c){const d=nb(j).filter(k=>!seen[k]).length;if(d<m||(d===m&&r()<.5)){m=d;pick=j}}}
+    seen[pick]=true;p.push(pick);cur=pick}
+  return p;
+}
+function genFill(r,n){
+  // from level 9 the board stays 8x8 but gets harder up to the final level: more scattered rocks, burrow hidden inside
+  const d=level>=9?Math.min(1,(level-8)/(LAST-8)):0;
+  const lo=.75-.06*d,hi=.9-.05*d;
+  let best=null,bestS=-1e9;
+  const inner=i=>{const x=i%W,y=(i/W)|0;return x>0&&y>0&&x<W-1&&y<H-1};
+  const score=p=>{const on=new Set(p);let s=0;
+    for(let i=0;i<n;i++){if(on.has(i))continue;
+      s+=inner(i)?7+4*d:3;s-=nb(i).filter(j=>!on.has(j)).length*9}
+    if(d){const e=p[p.length-1];if(inner(e))s+=25*d}
+    return s+r()};
+  for(let a=0;a<1500+Math.round(1000*d);a++){const p=walk(r,n),cov=p.length/n;
+    if(cov<1&&cov>=lo&&cov<=hi){const s=score(p);if(s>bestS){bestS=s;best=p}}
+    else if(bestS===-1e9&&(!best||Math.abs(cov-.85)<Math.abs(best.length/n-.85)))best=p}
+  const on=new Set(best);rock=[];for(let i=0;i<n;i++)rock[i]=!on.has(i);
+  food=new Set();home=-1;route=best;total=best.length;return best[0];
+}
+function genGoal(r,n){ // fill every square AND finish on the burrow
+  const st=genFill(r,n);home=route[route.length-1];return st;
+}
+// levels 9-20: hand-checked 8x8 boards with scattered rocks [start, burrow, rocks...], each solvable in one stroke
+const PRE=[["001802050838404360","125304072031335861","601211132637525456","582100040710203151","082100101316294260","153403070920474960","403504202342465963","295410222528394360","165000172942545660","111302071226404750"],["014902131930365363","152207212327325460","144620263137415458","433418203035404551","152207172023414663","062205111628404751","052107202234364960","635409202637425255","564909233347485053","055304161922375663"],["17520214242738415153","07500205151721434556","56360007243437485154","57140219313343535663","62130314263132516163","01290002052428344661","63280212173641555659","00190508112729404760","36100004193940445963","60181114173545495963"],["39200509222638434953","43330710254144475659","07340610162833395459","15460307131618234252","24090407102934394463","00421922243941435659","33131214252729404659","57530722243641475156","07410212151732374963","56181416262831445457"],["31600509212443454963","00101216263136405359","08110007162126405061","16120407171922394563","01430002052426364753","63280511272942555661","63100004141934365558","62410920233344474961","07430610162737495460","06510205172832394561"],["2038021319233344465061","3919131823242943474953","0356000721242743474860","3211071317343940506063","2220091419323537475659","0753041015162133435458","4806050709222841475156","1529071123252840425459","4850161922353945495161","0618000710202224495363"],["5745040919353741545658","6019070922242742465961","0353020419253539525663","1600010407172232363951","6246020526313741516163","6338020521253137405255","3935172131324345566063","0609050720243141466063","4841070913192434384953","0753030915193646495263"],["0826071116273337435863","2414101316283132344449","4841021821233540475256","5222070913283033435458","0029011922254650566063","5660000314182933445961","5614000322243437485161","2410041416202632374261","0038020819364146566063","5821000414173437475659"],["394502071317313235375154","084100101316232733374963","563403071622273337474853","314400102127333943455861","573303071618222841545658","241302071222263639505661","631000040718212442455559","042410131630324244545659","151000071226293132465161","004202081319323943545660"],["482800032030343640475660","472807172022363941535659","391507091323263849535963","084309141925293940455163","072506101621234347495359","591213192329323444545860","050001040724273137415460","004201040719253639505456","483304092326414346566063","401302071217283132435460"],["39530003131723353841525458","57500511162126314353565863","56440407161921313642535763","07100509111528394045506063","51190004101420243639415456","03190013172327293242465661","57150409142428303445475658","07280006121823293343465863","02270307131626283140435359","03120204071821313740505363"],["00130207081218223439566063","51100409141924294347495359","63110003141728313234495262","01120002131723283243495460","35100007112631374349535963","07440005101532363949535963","01350002051922244144545659","31500214202435394145515663","31180004102023243944506063","03530407102225274246525863"]];
+function genPre(r){
+  let L=level,S=stage,sym=0;
+  if(level>LAST){L=15+((r()*6)|0);S=(r()*10)|0;sym=(r()*8)|0} // bonus: a late board, turned or flipped
+  const v=PRE[L-9][S].match(/../g).map(Number);
+  const tf=i=>{let x=i%8,y=(i/8)|0;if(sym&1)x=7-x;if(sym&2)y=7-y;if(sym&4)[x,y]=[y,x];return y*8+x};
+  rock=new Array(64).fill(false);v.slice(2).forEach(i=>rock[tf(i)]=true);
+  food=new Set();home=tf(v[1]);route=[];total=64-(v.length-2);return tf(v[0]);
+}
+function gen(){
+  [W,H]=SIZES[Math.min(level,SIZES.length)-1];
+  mode=level>=GOALFROM?'goal':'fill';
+  const r=rng(level*7919+stage*104729+13),n=W*H;
+  if(level>=9)return genPre(r);
+  return mode==='fill'?genFill(r,n):genGoal(r,n);
+}
+
+
+function load(l,s,keep){
+  level=Math.max(1,l);
+  stage=s==null?(save.st[level]||0)%PER:s;
+  const st=gen();
+  path=[st];
+  if(keep&&keep[0]===st)for(let k=1;k<keep.length;k++){const v=keep[k];if(v>=W*H||rock[v]||path.includes(v)||!adj(path[path.length-1],v))break;path.push(v)}
+  won=false;conf=[];$('win').classList.remove('on');
+  save.cur=level;store();
+  ui();fit();
+}
+
+function ui(){
+  const done=Math.min(PER,save.st[level]||0);
+  $('lvl').textContent=level>LAST?'おまけ '+(level-LAST):level===LAST?'さいごのレベル':'レベル '+level;
+  $('left').textContent=PER-done;
+  $('dots').innerHTML=Array.from({length:PER},(_,k)=>`<i class="${k<done?'ok':''} ${k===stage?'now':''}"></i>`).join('');
+  $('prev').disabled=level<=1;
+  $('next').disabled=level>=save.max;
+  $('undo').disabled=path.length<=1||won;
+  $('snd').textContent='おと：'+(save.mute?'オフ':'オン');
+  if(mode==='fill'){
+    $('goal').textContent=`${stage+1}もんめ　マスをぜんぶうめよう`;
+    $('cnt').innerHTML=`のこりのマス <em>${total-path.length}</em>`;
+    $('how').innerHTML='ヘビの頭から、となりのマスへ指でなぞって進みます。岩は通れません。<br>戻りたいときは、体の上をなぞるとそこまで戻れます。';
+  }else{
+    const left=total-path.length;
+    $('goal').textContent=`${stage+1}もんめ　ぜんぶうめて巣穴で終わろう`;
+    $('cnt').innerHTML=left>1?`のこりのマス <em>${left}</em>`:left===1?'<em>巣穴へ！</em>':'';
+    $('how').innerHTML='ルールはいつもと同じ、マスをぜんぶうめること。ただし最後の1マスは黒い巣穴です。<br>巣穴には最後にしか入れません。ほかのマスをうめきると巣穴が光ります。';
+  }
+  window.claude?.hot?.snapshot?.(()=>({level,stage,path}));
+}
+
+/* --- sound --- */
+let ac=null;
+function beep(f,d=.07,type='square',v=.06){
+  if(save.mute)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;
+    g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}
+}
+const scale=[262,294,330,392,440,523,587,659,784,880,1047];
+let lastSilly=0;
+function silly(){ // funny "going back" sounds: slide whistle, boing, squeaky toot
+  if(save.mute)return;
+  const now=performance.now(),quick=now-lastSilly<140;lastSilly=now;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),lfo=ac.createOscillator(),lg=ac.createGain();
+    const kind=quick?0:(Math.random()*3)|0,d=quick?.09:[.32,.28,.22][kind];
+    o.type=['triangle','sine','sawtooth'][kind];
+    lfo.frequency.value=[14,9,28][kind];lg.gain.value=[30,60,18][kind];lfo.connect(lg).connect(o.frequency);
+    if(kind===0){o.frequency.setValueAtTime(quick?700:900,t);o.frequency.exponentialRampToValueAtTime(140,t+d)}
+    else if(kind===1){o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(520,t+d*.35);o.frequency.exponentialRampToValueAtTime(90,t+d)}
+    else{o.frequency.setValueAtTime(150,t);o.frequency.linearRampToValueAtTime(95,t+d)}
+    g.gain.setValueAtTime(kind===2?.05:.09,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g).connect(ac.destination);o.start(t);lfo.start(t);o.stop(t+d);lfo.stop(t+d)}catch(e){}
+}
+
+/* --- drawing --- */
+let cs=60,px=7.5;
+const C={sand:'#f6dca6',sand2:'#e6c084',dot:'#ff6b6b',dot2:'#b83a4b',rk:'#5a4a6e',rk3:'#c9bde0',rkO:'#2a1d3d',
+  body:'#2fc4a8',body2:'#1f8f7b',bodyL:'#7fe6cf',head:'#25a88f',out:'#12503f'};
+const ROCK=["........","..aaaa..",".abbbba.","abbcbbba","abbbbbba","abcbbbba",".aaaaaa.","........"];
+//["....s...","...sl...","..rrrr..",".rwrrrr.",".rrrrrr.",".rrrrrd.","..rddd..","........"];
+function sprite(m,x,y,map){for(let r=0;r<8;r++)for(let c=0;c<8;c++){const k=m[r][c];if(k!=='.'){ctx.fillStyle=map[k];ctx.fillRect(x+c*px,y+r*px,Math.ceil(px),Math.ceil(px))}}}
+
+function fit(){
+  const w=Math.min(cv.parentElement.clientWidth-26,520);
+  const dpr=window.devicePixelRatio||1;
+  cs=Math.floor(Math.min(w/W,w/H));
+  cv.style.aspectRatio=W+'/'+H;
+  cv.width=W*cs*dpr;cv.height=H*cs*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;
+  px=cs/8;draw();
+}
+const cellXY=i=>[(i%W)*cs,((i/W)|0)*cs];
+function draw(){
+  ctx.clearRect(0,0,W*cs,H*cs);
+  const inPath=new Set(path),allFood=mode==='goal'&&path.length===total-1;
+  for(let i=0;i<W*H;i++){
+    const[x,y]=cellXY(i);
+    if(rock[i]){ctx.fillStyle='#1d1430';ctx.fillRect(x,y,cs,cs);sprite(ROCK,x,y,{a:C.rkO,b:C.rk,c:C.rk3});continue}
+    ctx.fillStyle=((i%W)+((i/W)|0))%2?C.sand:C.sand2;ctx.fillRect(x,y,cs,cs);
+    ctx.fillStyle='rgba(0,0,0,.08)';ctx.fillRect(x,y+cs-px*.5,cs,px*.5);
+    if(i===home){
+      const glow=allFood&&((Date.now()/300|0)%2);
+      ctx.fillStyle=glow?'#ffe66d':'#8a5a2b';ctx.fillRect(x+1*px,y+1.5*px,6*px,5*px);
+      ctx.fillStyle='#120a1f';ctx.fillRect(x+1.8*px,y+2.3*px,4.4*px,3.4*px);
+      ctx.fillStyle='#2a1d3d';ctx.fillRect(x+2.4*px,y+2.3*px,3.2*px,1*px);
+      continue;
+    }
+    if(inPath.has(i))continue;
+    {
+      ctx.fillStyle=C.dot2;ctx.fillRect(x+3*px,y+3.5*px,2*px,2*px);
+      ctx.fillStyle=C.dot;ctx.fillRect(x+3*px,y+3*px,2*px,2*px);
+      ctx.fillStyle='#fff';ctx.fillRect(x+3*px,y+3*px,px*.6,px*.6);
+    }
+  }
+  const flash=won&&((anim/6|0)%2),body=flash?C.bodyL:C.body;
+  for(let k=0;k<path.length;k++){
+    const[x,y]=cellXY(path[k]);
+    ctx.fillStyle=C.out;ctx.fillRect(x+1*px,y+1*px,6*px,6*px);
+    if(k>0){const[x2,y2]=cellXY(path[k-1]);ctx.fillRect(Math.min(x,x2)+1*px,Math.min(y,y2)+1*px,Math.abs(x-x2)+6*px,Math.abs(y-y2)+6*px)}
+  }
+  for(let k=0;k<path.length;k++){
+    const[x,y]=cellXY(path[k]);
+    ctx.fillStyle=k===path.length-1?C.head:body;ctx.fillRect(x+1.6*px,y+1.6*px,4.8*px,4.8*px);
+    if(k>0){const[x2,y2]=cellXY(path[k-1]);ctx.fillStyle=body;ctx.fillRect(Math.min(x,x2)+1.6*px,Math.min(y,y2)+1.6*px,Math.abs(x-x2)+4.8*px,Math.abs(y-y2)+4.8*px)}
+  }
+  for(let k=0;k<path.length-1;k++){
+    const[x,y]=cellXY(path[k]);
+    ctx.fillStyle=k%2?C.body2:C.bodyL;ctx.fillRect(x+3.5*px,y+3.5*px,px,px);
+  }
+  {const[x,y]=cellXY(path[0]);ctx.fillStyle=C.body2;ctx.fillRect(x+3*px,y+3*px,2*px,2*px)}
+  const h=path[path.length-1],[hx,hy]=cellXY(h);
+  let dx=0,dy=1;if(path.length>1){const p=path[path.length-2];dx=(h%W)-(p%W);dy=((h/W)|0)-((p/W)|0)}
+  ctx.fillStyle=C.head;ctx.fillRect(hx+1.2*px,hy+1.2*px,5.6*px,5.6*px);
+  const eyes=dx?[[dx>0?4.6:2.2,2.2],[dx>0?4.6:2.2,4.6]]:[[2.2,dy>0?4.6:2.2],[4.6,dy>0?4.6:2.2]];
+  for(const[ex,ey]of eyes){ctx.fillStyle='#fff';ctx.fillRect(hx+ex*px,hy+ey*px,1.4*px,1.4*px);ctx.fillStyle='#120a1f';ctx.fillRect(hx+(ex+.4+dx*.3)*px,hy+(ey+.4+dy*.3)*px,.7*px,.7*px)}
+  if(!won&&path.length>1&&(Date.now()/400|0)%3===0){ctx.fillStyle=C.dot;ctx.fillRect(hx+(3.5+dx*3.2)*px,hy+(3.5+dy*3.2)*px,px,px)}
+  for(const c of conf){ctx.fillStyle=c.c;ctx.fillRect(c.x,c.y,px*1.2,px*1.2)}
+}
+
+/* --- moves --- */
+function solved(){return path.length===total&&(mode==='fill'||path[path.length-1]===home)}
+function tryCell(i){
+  if(won||i<0||i>=W*H||rock[i])return;
+  const h=path[path.length-1],at=path.indexOf(i);
+  if(at>=0){if(at===path.length-1)return;path.length=at+1;silly()}
+  else if(adj(h,i)){
+    if(i===home&&path.length<total-1){beep(110,.14,'triangle');return} // the burrow is the last square
+    path.push(i);
+    beep(scale[Math.min(scale.length-1,Math.floor(path.length/total*scale.length))]);
+    if(solved())finish();
+  }else return;
+  ui();draw();
+}
+function finish(){
+  won=true;
+  const was=save.st[level]||0;
+  if(stage+1>was)save.st[level]=stage+1;
+  const levelDone=(save.st[level]||0)>=PER;
+  if(levelDone&&level>=save.max)save.max=level+1;
+  store();
+  const last=stage===PER-1||levelDone&&stage+1>=PER;
+  const all=last&&level===LAST;
+  $('wtit').textContent=all?'ぜんぶクリア！':last?(level>LAST?'おまけクリア！':'レベルクリア！'):'クリア！';
+  $('wmsg').textContent=all?`全${LAST}レベルをクリアしました！おめでとう！ここからは、おまけの問題がずっと続きます`:last?`${level>LAST?'おまけ '+(level-LAST):'レベル '+level} の${PER}問をぜんぶ解きました`:`${stage+1}もんめ クリア`;
+  $('go').textContent=all?'おまけへ':last?(level+1===LAST?'さいごのレベルへ':'つぎのレベルへ'):'つぎの問題へ';
+  if(all)setTimeout(()=>[523,659,784,1047,784,1047,1319].forEach((f,k)=>setTimeout(()=>beep(f,.18),k*140)),600);
+  ui();
+  [523,659,784,1047].forEach((f,k)=>setTimeout(()=>beep(f,.15),k*110));
+  const cols=['#ffe66d','#ff6b6b','#7fe6cf','#cdbfe6','#fff'];
+  conf=[];for(let k=0;k<60;k++)conf.push({x:Math.random()*W*cs,y:-Math.random()*H*cs*.6,v:1+Math.random()*3,c:cols[k%5]});
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  anim=0;
+  const tick=()=>{anim++;for(const c of conf){c.y+=c.v*(cs/40);c.x+=Math.sin((anim+c.v*10)/8)*.6}draw();
+    if(anim<70&&won&&!reduce)requestAnimationFrame(tick);else{conf=[];draw();if(won)$('win').classList.add('on')}};
+  if(reduce){conf=[];draw();$('win').classList.add('on')}else tick();
+}
+function cellAt(e){
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+  if(x<0||y<0||x>=W||y>=H)return -1;return (y|0)*W+(x|0);
+}
+let drag=false,last=-1;
+cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture?.(e.pointerId);drag=true;last=cellAt(e);
+  if(last!==path[path.length-1])tryCell(last)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const c=cellAt(e);if(c===last||c<0)return;
+  const h=path[path.length-1];
+  if(!adj(h,c)&&path.indexOf(c)<0){const hx=h%W,hy=(h/W)|0,cx=c%W,cy=(c/W)|0;
+    if(hx===cx||hy===cy){const sx=Math.sign(cx-hx),sy=Math.sign(cy-hy);let s=h;while(s!==c){const n2=s+sx+sy*W,b=path.length;tryCell(n2);if(path.length===b)break;s=n2}}}
+  else tryCell(c);
+  last=c});
+const end=()=>{drag=false;last=-1};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+addEventListener('keydown',e=>{
+  const h=path[path.length-1],m={ArrowLeft:-1,ArrowRight:1,ArrowUp:-W,ArrowDown:W}[e.key];
+  if(m===undefined)return;e.preventDefault();
+  if((e.key==='ArrowLeft'&&h%W===0)||(e.key==='ArrowRight'&&h%W===W-1))return;
+  const t=h+m;if(path.length>1&&t===path[path.length-2]){if(!won){path.pop();ui();draw();silly()}}else tryCell(t);
+});
+
+$('undo').onclick=()=>{if(path.length>1&&!won){path.pop();silly();ui();draw()}};
+$('reset').onclick=()=>{won=false;$('win').classList.remove('on');path=[path[0]];beep(150,.12,'triangle');ui();draw()};
+$('prev').onclick=()=>load(level-1);
+$('next').onclick=()=>{if(level<save.max)load(level+1)};
+$('go').onclick=()=>{if(stage+1>=PER){if(level<save.max)load(level+1,(save.st[level+1]||0)%PER);else load(level,0)}else load(level,stage+1)};
+$('snd').onclick=()=>{save.mute=!save.mute;store();ui()};
+$('wipe').onclick=()=>{$('wipe').hidden=true;$('ask').hidden=false;$('yes').focus()};
+$('no').onclick=()=>{$('ask').hidden=true;$('wipe').hidden=false};
+$('yes').onclick=()=>{save.max=1;save.cur=1;save.st={};store();$('ask').hidden=true;$('wipe').hidden=false;load(1,0);beep(150,.12,'triangle')};
+const ro=new ResizeObserver(fit);ro.observe(cv.parentElement);
+setInterval(()=>{if(!won&&!drag)draw()},300);
+
+function start(d){
+  if(d&&d.level)load(d.level,d.stage??0,d.path);
+  else load(Math.min(save.max,save.cur||1));
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+
+/* keep progress in the viewer's own account, so every way of opening the game shares it */
+(async()=>{try{
+  const db=await window.claude?.use?.('db'),user=await window.claude?.use?.('user');
+  if(!db||!user)return;
+  const id=await user.id();if(!id)return;
+  const ref=db.doc('data/users/'+id+'/game/progress');
+  const snap=await ref.get();
+  let changed=false;
+  if(snap.exists){
+    const o=snap.data()||{};let st={};try{st=JSON.parse(o.st||'{}')}catch(e){}
+    if((o.max|0)>save.max){save.max=o.max|0;changed=true}
+    for(const k in st)if((st[k]|0)>(save.st[k]|0)){save.st[k]=st[k]|0;changed=true}
+    if(changed&&o.cur)save.cur=Math.min(save.max,o.cur|0);
+  }else if(snap.metadata?.fromCache)return;
+  cloud=ref;store();
+  if(changed&&path.length<=1&&!won)load(save.cur);else ui();
+}catch(e){}})();
+}
+</script>
+</body>
+</html>
