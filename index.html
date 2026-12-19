@@ -182,9 +182,27 @@ function ui(){
 
 /* --- sound --- */
 let ac=null;
+/* sound wakes up again after the app comes back from the background (iPhone pauses it) */
+const AC=window.AudioContext||window.webkitAudioContext;
+function getAC(){
+  if(!AC)return null;
+  if(!ac||ac.state==='closed')ac=new AC();
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+  return ac;
+}
+function unlock(){
+  if(save.mute||!AC)return;
+  const c=getAC();if(!c)return;
+  try{const b=c.createBuffer(1,1,22050),src=c.createBufferSource();src.buffer=b;src.connect(c.destination);src.start(0)}catch(e){}
+  // if it stays stuck (iPhone "interrupted"), start a fresh one on this touch
+  setTimeout(()=>{if(ac&&ac.state!=='running'&&!document.hidden){try{ac.close()}catch(e){}ac=null;getAC()}},250);
+}
+for(const ev of['pointerdown','touchstart','keydown'])addEventListener(ev,unlock,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ac&&ac.state!=='running')ac.resume().catch(()=>{})});
+addEventListener('pageshow',()=>{if(ac&&ac.state!=='running')ac.resume().catch(()=>{})});
 function beep(f,d=.07,type='square',v=.06){
   if(save.mute)return;
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  try{if(!getAC())return;
     const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;
     g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}
 }
@@ -193,7 +211,7 @@ let lastSilly=0;
 function silly(){ // funny "going back" sounds: slide whistle, boing, squeaky toot
   if(save.mute)return;
   const now=performance.now(),quick=now-lastSilly<140;lastSilly=now;
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  try{if(!getAC())return;
     const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),lfo=ac.createOscillator(),lg=ac.createGain();
     const kind=quick?0:(Math.random()*3)|0,d=quick?.09:[.32,.28,.22][kind];
     o.type=['triangle','sine','sawtooth'][kind];
