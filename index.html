@@ -182,36 +182,49 @@ function ui(){
 
 /* --- sound --- */
 let ac=null;
-/* sound wakes up again after the app comes back from the background (iPhone pauses it) */
+/* iPhone pauses sound in the background, and can leave it silent while still saying "running".
+   So after coming back, the old player is woken for the moment and replaced by a new one when the finger
+   lifts: iPhone only lets sound start from a finished touch, not from a timer or the start of a touch. */
 const AC=window.AudioContext||window.webkitAudioContext;
+let stale=false;
 function getAC(){
   if(!AC)return null;
   if(!ac||ac.state==='closed')ac=new AC();
   if(ac.state!=='running')ac.resume().catch(()=>{});
   return ac;
 }
-function unlock(){
+function unlock(){if(!save.mute)try{getAC()}catch(e){}}
+function revive(){
   if(save.mute||!AC)return;
-  const c=getAC();if(!c)return;
-  try{const b=c.createBuffer(1,1,22050),src=c.createBufferSource();src.buffer=b;src.connect(c.destination);src.start(0)}catch(e){}
-  // if it stays stuck (iPhone "interrupted"), start a fresh one on this touch
-  setTimeout(()=>{if(ac&&ac.state!=='running'&&!document.hidden){try{ac.close()}catch(e){}ac=null;getAC()}},250);
+  try{
+    if(ac&&(stale||ac.state==='interrupted')){const old=ac;ac=null;setTimeout(()=>old.close().catch(()=>{}),600)}
+    stale=false;
+    const c=getAC(),b=c.createBuffer(1,1,22050),src=c.createBufferSource();src.buffer=b;src.connect(c.destination);src.start(0);
+    setTimeout(()=>{if(ac===c&&c.state!=='running')stale=true},400); // still stuck: the next touch makes a new one
+  }catch(e){ac=null}
 }
-for(const ev of['pointerdown','touchstart','keydown'])addEventListener(ev,unlock,{capture:true,passive:true});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ac&&ac.state!=='running')ac.resume().catch(()=>{})});
-addEventListener('pageshow',()=>{if(ac&&ac.state!=='running')ac.resume().catch(()=>{})});
-function beep(f,d=.07,type='square',v=.06){
+for(const ev of['pointerdown','touchstart'])addEventListener(ev,unlock,{capture:true,passive:true});
+for(const ev of['touchend','click','keydown'])addEventListener(ev,revive,{capture:true,passive:true});
+const away=()=>{stale=true},back=()=>{if(ac&&!document.hidden)unlock()};
+document.addEventListener('visibilitychange',()=>document.hidden?away():back());
+addEventListener('pagehide',away);addEventListener('pageshow',e=>{if(e.persisted)away();back()});
+function play(fn){ // if sound is still waking up, play only when it wakes right away, so notes never pile up
   if(save.mute)return;
-  try{if(!getAC())return;
+  try{const c=getAC();if(!c)return;
+    if(c.state==='running')return fn();
+    const t=performance.now();c.resume().then(()=>{if(ac===c&&performance.now()-t<250)try{fn()}catch(e){}}).catch(()=>{})}catch(e){}
+}
+function beep(f,d=.07,type='square',v=.06){
+  play(()=>{
     const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;
-    g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}
+    g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)});
 }
 const scale=[262,294,330,392,440,523,587,659,784,880,1047];
 let lastSilly=0;
 function silly(){ // funny "going back" sounds: slide whistle, boing, squeaky toot
   if(save.mute)return;
   const now=performance.now(),quick=now-lastSilly<140;lastSilly=now;
-  try{if(!getAC())return;
+  play(()=>{
     const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),lfo=ac.createOscillator(),lg=ac.createGain();
     const kind=quick?0:(Math.random()*3)|0,d=quick?.09:[.32,.28,.22][kind];
     o.type=['triangle','sine','sawtooth'][kind];
@@ -220,7 +233,7 @@ function silly(){ // funny "going back" sounds: slide whistle, boing, squeaky to
     else if(kind===1){o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(520,t+d*.35);o.frequency.exponentialRampToValueAtTime(90,t+d)}
     else{o.frequency.setValueAtTime(150,t);o.frequency.linearRampToValueAtTime(95,t+d)}
     g.gain.setValueAtTime(kind===2?.05:.09,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
-    o.connect(g).connect(ac.destination);o.start(t);lfo.start(t);o.stop(t+d);lfo.stop(t+d)}catch(e){}
+    o.connect(g).connect(ac.destination);o.start(t);lfo.start(t);o.stop(t+d);lfo.stop(t+d)});
 }
 
 /* --- drawing --- */
